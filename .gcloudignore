@@ -1,0 +1,17 @@
+.git
+.gitignore
+.devcontainer
+.terraform
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform
+
+.DS_Store
+.env
+
+pki/intermediate_ca_key
+pki/intermediate_ca_password
+pki/*.csr
+pki/*.srl
+step-ca/config/jwk-provisioner-password.txt

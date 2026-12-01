@@ -1,0 +1,15 @@
+*.tfplan
+*.tfstate
+*.tfstate.*
+.terraform/
+terraform.tfvars
+
+.DS_Store
+.env
+
+pki/*.crt
+pki/*.csr
+pki/*.srl
+pki/intermediate_ca_key
+pki/intermediate_ca_password
+step-ca/config/jwk-provisioner-password.txt

@@ -1,0 +1,7 @@
+google_project_id    = "your-gcp-project-id"
+google_region        = "us-east1"
+certificate_dns_suffix = "clients.example.com"
+
+tidb_project_id       = "your-tidb-cloud-project-id"
+tidb_region_name      = "regions/gcp-us-east1"
+tidb_cluster_display_name = "step-ca"
