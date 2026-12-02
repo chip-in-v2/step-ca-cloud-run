@@ -2,6 +2,18 @@ google_project_id    = "your-gcp-project-id"
 google_region        = "us-east1"
 certificate_dns_suffix = "clients.example.com"
 
+# Select either "tidb" or "cloudsql".
+database_provider = "tidb"
+
+# TiDB Cloud settings (used when database_provider = "tidb").
 tidb_project_id       = "your-tidb-cloud-project-id"
 tidb_region_name      = "regions/gcp-us-east1"
 tidb_cluster_display_name = "step-ca"
+
+# Cloud SQL settings (used when database_provider = "cloudsql").
+# cloudsql_instance_name       = "step-ca-mysql"
+# cloudsql_database_name       = "step_ca"
+# cloudsql_sql_user_name       = "stepca"
+# cloudsql_tier                = "db-f1-micro"
+# cloudsql_availability_type   = "ZONAL"
+# cloudsql_deletion_protection = true

@@ -19,6 +19,14 @@ resource "google_project_service" "required" {
   disable_on_destroy = false
 }
 
+resource "google_project_service" "cloud_sql" {
+  count = var.database_provider == "cloudsql" ? 1 : 0
+
+  project            = var.google_project_id
+  service            = "sqladmin.googleapis.com"
+  disable_on_destroy = false
+}
+
 resource "google_artifact_registry_repository" "step_ca" {
   project       = var.google_project_id
   location      = var.google_region
@@ -50,4 +58,12 @@ resource "google_artifact_registry_repository_iam_member" "step_ca_reader" {
   repository = google_artifact_registry_repository.step_ca.name
   role       = "roles/artifactregistry.reader"
   member     = "serviceAccount:${google_service_account.step_ca.email}"
+}
+
+resource "google_project_iam_member" "step_ca_cloud_sql_client" {
+  count = var.database_provider == "cloudsql" ? 1 : 0
+
+  project = var.google_project_id
+  role    = "roles/cloudsql.client"
+  member  = "serviceAccount:${google_service_account.step_ca.email}"
 }

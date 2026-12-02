@@ -2,7 +2,7 @@
 distinguished_name = dn
 
 [dn]
-CN = Private Root CA
+CN = Chip-in Private Root CA
 
 [v3_root_ca]
 subjectKeyIdentifier = hash

@@ -37,13 +37,13 @@ resource "google_cloud_run_v2_service" "step_ca" {
       }
       env {
         name  = "DB_NAME"
-        value = var.tidb_database_name
+        value = local.database_name
       }
       env {
         name = "DB_DATA_SOURCE"
         value_source {
           secret_key_ref {
-            secret  = google_secret_manager_secret.tidb_database_dsn.secret_id
+            secret  = local.database_dsn_secret_id
             version = "latest"
           }
         }
@@ -56,6 +56,13 @@ resource "google_cloud_run_v2_service" "step_ca" {
       volume_mounts {
         name       = "intermediate-ca-password"
         mount_path = "/run/secrets/step-ca-password"
+      }
+      dynamic "volume_mounts" {
+        for_each = var.database_provider == "cloudsql" ? [1] : []
+        content {
+          name       = "cloudsql"
+          mount_path = "/cloudsql"
+        }
       }
 
       startup_probe {
@@ -94,14 +101,26 @@ resource "google_cloud_run_v2_service" "step_ca" {
         }
       }
     }
+    dynamic "volumes" {
+      for_each = var.database_provider == "cloudsql" ? [1] : []
+      content {
+        name = "cloudsql"
+        cloud_sql_instance {
+          instances = [google_sql_database_instance.step_ca[0].connection_name]
+        }
+      }
+    }
   }
 
   depends_on = [
     terraform_data.container_image,
     google_artifact_registry_repository_iam_member.step_ca_reader,
+    google_project_iam_member.step_ca_cloud_sql_client,
     google_secret_manager_secret_iam_member.runtime_access,
     google_secret_manager_secret_version.tidb_database_dsn,
+    google_secret_manager_secret_version.cloudsql_database_dsn,
     tidbcloud_sql_user.step_ca,
+    google_sql_user.step_ca,
   ]
 }
 
