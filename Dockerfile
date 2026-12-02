@@ -17,9 +17,9 @@ FROM smallstep/step-ca:${STEP_CA_VERSION}
 
 COPY --from=builder /out/cloud-run-gateway /usr/local/bin/cloud-run-gateway
 COPY --chown=step:step step-ca/config /opt/step-ca/config
-COPY --chown=step:step pki/root_ca.crt /opt/step-ca/certs/root_ca.crt
-COPY --chown=step:step pki/intermediate_ca.crt /opt/step-ca/certs/intermediate_ca.crt
-COPY --chown=step:step pki/x5c_root_ca.crt /opt/step-ca/certs/x5c_root_ca.crt
+COPY --chown=step:step pki/root-ca.crt /opt/step-ca/certs/root-ca.crt
+COPY --chown=step:step pki/intermediate-ca.crt /opt/step-ca/certs/intermediate-ca.crt
+COPY --chown=step:step pki/x5c-root-ca.crt /opt/step-ca/certs/x5c-root-ca.crt
 
 USER step
 ENTRYPOINT []

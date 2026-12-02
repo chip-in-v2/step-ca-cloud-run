@@ -1,8 +1,8 @@
 locals {
   required_image_files = tolist([
-    "${path.module}/../pki/root_ca.crt",
-    "${path.module}/../pki/intermediate_ca.crt",
-    "${path.module}/../pki/x5c_root_ca.crt",
+    "${path.module}/../pki/root-ca.crt",
+    "${path.module}/../pki/intermediate-ca.crt",
+    "${path.module}/../pki/x5c-root-ca.crt",
     "${path.module}/../step-ca/config/jwk-provisioner-public.json",
     "${path.module}/../step-ca/config/jwk-provisioner-encrypted-key.txt",
   ])
@@ -33,6 +33,11 @@ resource "terraform_data" "container_image" {
   }
 
   input = {
+    image       = local.container_image
+    source_hash = local.image_source_hash
+  }
+
+  triggers_replace = {
     image       = local.container_image
     source_hash = local.image_source_hash
   }

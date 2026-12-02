@@ -6,6 +6,10 @@ resource "google_cloud_run_v2_service" "step_ca" {
   deletion_protection = false
 
   template {
+    annotations = {
+      "image-build-id" = terraform_data.container_image.id
+    }
+
     service_account       = google_service_account.step_ca.email
     execution_environment = "EXECUTION_ENVIRONMENT_GEN2"
     timeout               = "300s"
@@ -80,7 +84,7 @@ resource "google_cloud_run_v2_service" "step_ca" {
     volumes {
       name = "intermediate-ca-key"
       secret {
-        secret       = google_secret_manager_secret.intermediate_ca_key.secret_id
+        secret       = google_secret_manager_secret.intermediate-ca-key.secret_id
         default_mode = 292
         items {
           path    = "value"
@@ -92,7 +96,7 @@ resource "google_cloud_run_v2_service" "step_ca" {
     volumes {
       name = "intermediate-ca-password"
       secret {
-        secret       = google_secret_manager_secret.intermediate_ca_password.secret_id
+        secret       = google_secret_manager_secret.intermediate-ca-password.secret_id
         default_mode = 292
         items {
           path    = "value"

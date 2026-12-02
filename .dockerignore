@@ -9,8 +9,8 @@ terraform
 .DS_Store
 .env
 
-pki/intermediate_ca_key
-pki/intermediate_ca_password
+pki/intermediate-ca-key
+pki/intermediate-ca-password
 pki/*.csr
 pki/*.srl
 step-ca/config/jwk-provisioner-password.txt

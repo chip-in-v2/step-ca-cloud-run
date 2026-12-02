@@ -32,17 +32,17 @@ variable "certificate_dns_suffix" {
   type        = string
 }
 
-variable "intermediate_ca_key_path" {
+variable "intermediate-ca-key_path" {
   description = "Path to the encrypted intermediate CA private key."
   type        = string
-  default     = "../pki/intermediate_ca_key"
+  default     = "../pki/intermediate-ca-key"
   sensitive   = true
 }
 
-variable "intermediate_ca_password_path" {
+variable "intermediate-ca-password_path" {
   description = "Path to the intermediate CA private-key password file."
   type        = string
-  default     = "../pki/intermediate_ca_password"
+  default     = "../pki/intermediate-ca-password"
   sensitive   = true
 }
 

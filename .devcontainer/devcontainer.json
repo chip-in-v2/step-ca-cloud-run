@@ -13,6 +13,9 @@
     },
     "ghcr.io/devcontainers/features/common-utils:2": {
       "installJq": true
+    },
+    "ghcr.io/devcontainers/features/sshd:1": {
+        "version": "latest"
     }
   },
   "customizations": {
@@ -23,6 +26,6 @@
       ]
     }
   },
-  "postCreateCommand": "go mod download",
+  "postCreateCommand": "go mod download && go install github.com/smallstep/cli/cmd/step@v0.28.4",
   "remoteUser": "vscode"
 }

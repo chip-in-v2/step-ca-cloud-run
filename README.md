@@ -27,13 +27,13 @@ step-ca が発行する証明書の信頼は別です。
 
 - Terraform 1.6 以降
 - Go 1.23.7 以降
-- `gcloud`, `openssl`, `jq`
+- `gcloud`, `openssl`, `jq`, `step` CLI
 - Google Cloud の Artifact Registry、Cloud Build、Cloud Run、Secret Manager を作成する権限
 - TiDB を使う場合: TiDB Cloud API キー
 - Cloud SQL を使う場合: Cloud SQL を作成する権限と `roles/cloudsql.client` を付与する権限
 - Root CA 作成用の Mac、Homebrew、OpenSSL 3、YubiKey PIV 対応デバイス
 
-Dev Container / Codespaces では Go、Terraform、gcloud が自動インストールされます。
+Dev Container / Codespaces では Go、Terraform、gcloud、`step` CLI が自動インストールされます。
 Google Cloud には Application Default Credentials (ADC) を使用します。
 
 ## 1. Mac でリポジトリを取得する
@@ -292,13 +292,13 @@ gh codespace cp \
   -c "$CODESPACE_NAME" \
   -e \
   /path/to/existing-client-root-ca.crt \
-  'remote:/workspaces/$RepositoryName/pki/x5c_root_ca.crt'
+  'remote:/workspaces/$RepositoryName/pki/x5c-root-ca.crt'
 ```
 
 すでに Codespaces 内へ転送済みなら、Codespaces で次を実行します。
 
 ```sh
-cp /path/to/existing-client-root-ca.crt pki/x5c_root_ca.crt
+cp /path/to/existing-client-root-ca.crt pki/x5c-root-ca.crt
 ```
 
 必要ファイルを検証します。
@@ -393,6 +393,12 @@ terraform apply
 Terraform の `local-exec` が `gcloud builds submit` を実行し、イメージを Artifact Registry
 へ登録して Cloud Run へデプロイします。CA 証明書、JWK 公開鍵、Go ソースの変更に応じて
 内容由来のイメージタグが変わり、Cloud Run の新しい revision が作成されます。
+ソースやイメージ名の変更時はイメージを再ビルドしてから Cloud Run を更新します。
+ビルド用リソースの ID を revision の annotation に含めるため、同じイメージ名で
+再ビルドした場合も新しい revision への更新が行われます。
+`Image ... not found` で apply が失敗した場合は、この修正を反映した後、
+`terraform plan` で `terraform_data.container_image` の置き換えを確認し、
+`terraform apply` を再実行してください。
 
 デプロイ後の公開 URL は出力されます。
 
@@ -424,6 +430,82 @@ Cloud Run の公開通信を検証する TLS root は、Private PKI の Root CA 
 Web PKI です。`step-issuer` の `caBundle` は必須なので、OS の公開 CA bundle など、
 `cloud_run_url` のサーバ証明書を検証できる PEM 群を Base64 エンコードして設定します。
 発行されたクライアント証明書の検証には `pki/root-ca.crt` を使用します。
+
+## 9.1 Codespaces から JWK でクライアント証明書を発行する
+
+この手順はリポジトリのルートから実行します。`step` CLI は Dev Container / Codespaces の
+作成時にインストールされます。作成済みの環境では、次のコマンドで追加できます。
+`step-ca` のインストールは不要です。
+
+```sh
+go install github.com/smallstep/cli/cmd/step@v0.28.4
+```
+
+証明書テンプレートの修正前にデプロイした場合は、手順 8 の `terraform apply` で
+修正版を再デプロイしてから発行を試してください。`image_tag` を固定している場合は、
+Cloud Run が新しいイメージを使用できるようタグを変更してください。
+
+デプロイ時に使用した JWK の暗号化秘密鍵とパスワード、および CA 証明書が Codespaces に
+存在することを確認します。`CLIENT_NAME` は Terraform の `certificate_dns_suffix`
+と同じ DNS 名、またはその子ドメインに変更してください。
+
+```sh
+step version
+test -r step-ca/config/jwk-provisioner-encrypted-key.txt
+test -r step-ca/config/jwk-provisioner-password.txt
+test -r pki/root-ca.crt
+test -r pki/intermediate-ca.crt
+
+CA_URL="$(terraform -chdir=terraform output -raw cloud_run_url)"
+CLIENT_NAME="test.clients.example.com"
+umask 077
+CLIENT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/step-client.XXXXXXXX")"
+```
+
+各コマンドが成功したことを確認してから続けます。JWK の鍵とパスワードがデプロイ済みの
+ものと異なる場合は発行できません。鍵を再生成せず、デプロイ時のファイルを使用します。
+
+現在の CA 設定はトークンの audience として内部名 `localhost` を使用します。
+そのため、公開 URL を audience とする通常の自動トークン生成ではなく、次のように
+JWK で短命のワンタイムトークンを作成します。公開 URL への TLS 通信は OS の公開 CA
+bundle で検証します。
+
+```sh
+TOKEN="$(
+  jq -n --arg name "$CLIENT_NAME" '{sans: [$name]}' |
+    step crypto jwt sign \
+      --key step-ca/config/jwk-provisioner-encrypted-key.txt \
+      --password-file step-ca/config/jwk-provisioner-password.txt \
+      --iss cert-manager \
+      --sub "$CLIENT_NAME" \
+      --aud https://localhost/1.0/sign \
+      --exp "$(($(date +%s) + 300))"
+)"
+
+step ca certificate "$CLIENT_NAME" "$CLIENT_DIR/client.crt" "$CLIENT_DIR/client.key" \
+  --token "$TOKEN" \
+  --ca-url "$CA_URL" \
+  --root /etc/ssl/certs/ca-certificates.crt
+unset TOKEN
+```
+
+トークンには発行権限があるため共有せず、コマンド実行中は同じ環境のプロセス一覧から
+見える可能性にも注意してください。期限切れや使用済みの場合は新しいトークンを作成します。
+秘密鍵は `CLIENT_DIR` の外にコピーせず、Git にコミットしないでください。
+
+発行できたら DNS SAN、クライアント認証用途、証明書チェーンを確認します。
+デフォルトの有効期間は 24 時間です。証明書にはサーバー認証用途も含まれます。
+
+```sh
+openssl x509 -in "$CLIENT_DIR/client.crt" -noout -subject -issuer -dates
+openssl x509 -in "$CLIENT_DIR/client.crt" -noout -ext subjectAltName
+openssl x509 -in "$CLIENT_DIR/client.crt" -noout -ext extendedKeyUsage
+openssl verify -purpose sslclient -verify_hostname "$CLIENT_NAME" \
+  -CAfile pki/root-ca.crt -untrusted pki/intermediate-ca.crt "$CLIENT_DIR/client.crt"
+```
+
+`client.crt: OK` と表示されれば、Private Root CA までのチェーンとクライアント認証用途を
+検証できています。テスト後は `$CLIENT_DIR/client.key` を含む出力を安全に削除してください。
 
 ## 10. X5C による更新
 

@@ -197,7 +197,7 @@ func suffixOptions(suffix string) *optionsConfig {
 		X509: x509Options{
 			Template: `{{- range .SANs -}}
 {{- if ne .Type "dns" -}}{{ fail (printf "SAN %q is not a DNS name" .Value) }}{{- end -}}
-{{- if and (ne .Value .DNSSuffix) (not (hasSuffix (printf ".%s" .DNSSuffix) .Value)) -}}{{ fail (printf "DNS SAN %q is outside %q" .Value .DNSSuffix) }}{{- end -}}
+{{- if and (ne .Value $.DNSSuffix) (not (hasSuffix (printf ".%s" $.DNSSuffix) .Value)) -}}{{ fail (printf "DNS SAN %q is outside %q" .Value $.DNSSuffix) }}{{- end -}}
 {{- end -}}
 {
 	"subject": {{ toJson .Subject }},

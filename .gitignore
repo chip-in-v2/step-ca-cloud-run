@@ -10,6 +10,6 @@ terraform.tfvars
 pki/*.crt
 pki/*.csr
 pki/*.srl
-pki/intermediate_ca_key
-pki/intermediate_ca_password
+pki/intermediate-ca-key
+pki/intermediate-ca-password
 step-ca/config/jwk-provisioner-password.txt

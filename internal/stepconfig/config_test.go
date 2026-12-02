@@ -11,8 +11,12 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
+
+	"go.step.sm/crypto/x509util"
 )
 
 func TestBuild(t *testing.T) {
@@ -109,6 +113,56 @@ func TestValidateDNSSuffix(t *testing.T) {
 		if (err != nil) != test.wantErr {
 			t.Errorf("validateDNSSuffix(%q) error = %v, wantErr %v", test.input, err, test.wantErr)
 		}
+	}
+}
+
+func TestSuffixTemplate(t *testing.T) {
+	options := suffixOptions("clients.example.com").X509
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name    string
+		sans    []string
+		wantErr string
+	}{
+		{name: "suffix", sans: []string{"clients.example.com"}},
+		{name: "nested subdomains", sans: []string{"a.clients.example.com", "b.a.clients.example.com"}},
+		{name: "outside suffix", sans: []string{"other.example.com"}, wantErr: `DNS SAN "other.example.com" is outside "clients.example.com"`},
+		{name: "suffix without label boundary", sans: []string{"notclients.example.com"}, wantErr: `DNS SAN "notclients.example.com" is outside "clients.example.com"`},
+		{name: "mixed DNS names", sans: []string{"a.clients.example.com", "other.example.com"}, wantErr: `DNS SAN "other.example.com" is outside "clients.example.com"`},
+		{name: "IP address", sans: []string{"192.0.2.1"}, wantErr: `SAN "192.0.2.1" is not a DNS name`},
+		{name: "email address", sans: []string{"user@clients.example.com"}, wantErr: `SAN "user@clients.example.com" is not a DNS name`},
+		{name: "URI", sans: []string{"https://clients.example.com"}, wantErr: `SAN "https://clients.example.com" is not a DNS name`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := x509util.CreateTemplateData("client", tt.sans)
+			for name, value := range options.TemplateData {
+				data.Set(name, value)
+			}
+			cert, err := x509util.NewCertificateFromX509(
+				&x509.Certificate{PublicKey: &key.PublicKey},
+				x509util.WithTemplate(options.Template, data),
+			)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("template error = %v, want %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := cert.GetCertificate()
+			if !reflect.DeepEqual(got.DNSNames, tt.sans) {
+				t.Errorf("DNS names = %v, want %v", got.DNSNames, tt.sans)
+			}
+			if !reflect.DeepEqual(got.ExtKeyUsage, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}) {
+				t.Errorf("extended key usage = %v", got.ExtKeyUsage)
+			}
+		})
 	}
 }
 

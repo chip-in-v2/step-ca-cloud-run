@@ -23,5 +23,8 @@ provider "google" {
 }
 
 provider "tidbcloud" {
-  sync = true
+  # The provider validates credentials at configuration time even when TiDB resources are disabled.
+  public_key  = var.database_provider == "cloudsql" ? "unused" : null
+  private_key = var.database_provider == "cloudsql" ? "unused" : null
+  sync        = true
 }
